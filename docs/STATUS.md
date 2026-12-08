@@ -1,25 +1,22 @@
 # hcolumns — Status & Handoff
 
-**Updated:** 2026-07-18 · **Branch:** `main` (through 34c — the UI-dispatch hop is CLOSED) · **Tests:** 395 examples, 0 failures · **Runtime deps:** none required (`ruby-mysql` is a *soft* dep — without it only the beads provider is off)
+**Updated:** 2026-12-08 · **Branch:** `main` (through 35 — UI dispatch closed, debugging phase sharpened) · **Tests:** 411 examples, 0 failures · **Runtime deps:** none required (`ruby-mysql` is a *soft* dep — without it only the beads provider is off)
 
 This is the "where we are / how to resume" doc. For the *why* see [`DESIGN.md`](DESIGN.md)
 (the charter); deeper decision history lives in the project memory.
 
-> ✅ **All work is committed, merged, and pushed** (working tree clean, 395 ex green, `main` in sync with
-> `origin/main`). `main` holds through **34c**: hc-4s4's runner robustness fully closed (stall detector,
-> tree-reaping stop, reconcile/survive-the-shell, durable pipe-pane output, user-initiated `hcol retry`)
-> **and the whole UI-dispatch hop — the guiding star's last hop — now CLOSED.** A click in the browser
-> queues a Request (34a), and with `hcol serve . --dispatch` it *runs*: worktree-isolated on `hcol/<key>`,
-> recorded in `.hcolumns/audit.jsonl`, with the resulting branch surfaced for review-only merge-back
-> (34b/34c). All feature branches merged and deleted.
+> ✅ **All work is committed, merged, and pushed** (working tree clean, 411 ex green, `main` in sync with
+> `origin/main`). `main` holds through **35**: hc-4s4's runner robustness fully closed (stall detector,
+> tree-reaping stop, reconcile/survive-the-shell, durable pipe-pane output, user-initiated `hcol retry`),
+> **the whole UI-dispatch hop — the guiding star's last hop — CLOSED** (a click queues a Request (34a);
+> with `hcol serve . --dispatch` it *runs*, worktree-isolated on `hcol/<key>`, recorded in
+> `.hcolumns/audit.jsonl`, branch surfaced for review-only merge-back (34b/34c)), and the `debugging`
+> phase now opens on a **failing-assertion facet** (35). `hc-4s4` is closed.
 >
-> **▶ RESUME HERE:** the star is reached, so the next move is a CHOICE rather than a continuation —
-> pick from [§8](#8-next-up--open-threads). The two most load-bearing: **goal biases ranking** (the
-> hugel-v1 "soil" — reaches into the tuner/score, work the use case through with Charris first) and
-> **sharpening the `debugging` phase** (small: a `Mode#panel` tweak + a resolver entry). Also worth a
-> pass now that dispatch is real: **surfacing a task's branch as a first-class graph node** — `review`
-> returns the branch/diffstat over HTTP, but no edge yet links `:LLMTask` → `:Commit`/`:Branch`, so the
-> existing `gitdiff` facet can't reach it (needs `:repo`/`:sha` on a node to apply).
+> **▶ RESUME HERE:** `bd ready` — the §8 prose was filed as beads on 2026-12-08. Agreed order:
+> **`hc-jm6`** (a dispatched task's branch as a first-class graph node, so `gitdiff`/blame reach it) →
+> **`hc-9mi`** goal biases ranking (the hugel-v1 "soil"; work the use case through with Charris first)
+> → **`hc-xj4`** lexical index → **`hc-5pn`** undo / `:retract`.
 >
 > **Where we are (the arc so far):** property graph → columns → cascade/TUI → lazy providers
 > (fs/naming/git/ruby) → lenses → two-mode confidence → **event log** under the read-model →
@@ -97,29 +94,17 @@ This is the "where we are / how to resume" doc. For the *why* see [`DESIGN.md`](
 > own **hook**, not a scraped pane — the thing hugel3 and gastown both lacked. **Proven live: an agent
 > fixed a real bug from a queued request.**
 >
-> **Where the frontier is:** the runner works but doesn't yet survive contact — `hcol run` dies with its
-> shell (a task stayed `running` though the agent had finished and the hook had reported), `stop()` is a
-> bare `kill-session` against an agent that ignores SIGHUP (**it leaks panes now**), and there is no stall
-> detector, so a wedge costs a full timeout instead of a visible failure. SIGWINCH was on this list and
-> **measurement removed it** — a bracketed paste lands in an idle detached TUI unaided. See `hc-4s4`.
+> **Where the frontier is:** the agent loop is closed AND hardened (33b–33e) AND reachable from the
+> browser (34a–34c). What's left is making what dispatch *produces* walkable, then the "soil" work that
+> makes ranking goal-aware. The backlog is now fully in beads — §8's prose bullets were filed on
+> 2026-12-08 (`hc-jm6` task branch node, `hc-9mi` goal ranking, `hc-5pn` undo/`:retract`, `hc-0s3`
+> SourceFile gitdiff, `hc-27q` concurrent-runner race, `hc-8v4` newest-first sessions, `hc-8y2`
+> phase in the index, `hc-1it` agent-evidence numbers) and `hc-4s4` closed.
 >
-> **Pick up next (one of):**
-> **make the runner survive** (`hc-4s4`: long-lived `hcol run`, orphan reaping, stall detector,
-> `pipe-pane` as the durable output channel) · **dispatch from the UI** (the guiding star: `hcol serve`
-> can already show suggestions; letting a click queue the Request is the last hop to hcol *as* the
-> interface) · **the lexical index** (`hc-xj4`, unblocked now the context stratum is in: terms ranked by
-> distinctiveness, anchored to real nodes) · **parked juggler
-> takeaways** ([survey](notes/juggler-survey.md): sub-session tree + stack-pop (`thread`/`endthread` verbs);
-> auto-follow cooldown for the live walk; badge resolution in the data contract; approval as an interaction
-> event — wants `:retract`-era machinery and a driving use case) · **bridge polish** (an `edit` carrying diff
-> `hunks` so the DiffFacet fills) · **planner facet polish** (a `bead` facet foregrounding
-> acceptance-criteria/blocker chains) · **shareable cascade-state URLs** · **goal biases *ranking*** (the
-> "soil" step into the tuner) · **undo / `:retract`** (still designed-in — wanted by the bridge for undone
-> edits). The beads arc (slices 1–3), the git-exploration loop, and the guiding-star loop are all closed;
-> the event vocabulary now carries turns + lifecycle states. The backlog lives in beads itself (`bd list`;
-> `hcol walk .` → the beads index, `--role planner` leads with ready work). Trade-offs in
-> [§8](#8-next-up--open-threads); decide the load-bearing ones *with* Charris first (he earns
-> architecture through worked use cases — see project memory).
+> **Pick up next:** `bd ready`. Agreed order (Charris, 2026-12-08): **`hc-jm6` task branch as a graph
+> node** → **`hc-9mi` goal biases ranking** (work a use case through with Charris FIRST) →
+> **`hc-xj4` lexical index** → **`hc-5pn` undo / `:retract`**. Charris earns architecture through
+> worked use cases — see project memory.
 
 ---
 
@@ -155,6 +140,14 @@ source is just a new provider that appends observations.
 
 | Commit | Layer |
 |---|---|
+| `56ae75e` | **35** — **the debugging phase opens on the evidence: a failing-assertion facet**. A `failure` facet foregrounds *why* a red `TestRun` failed (marker line, the detail window under it, expected/actual, first file:line), keyed on output SHAPE rather than a per-framework matrix. `PHASE_PREFERENCE[:debugging]` is now `failure output gitdiff diff details`; applicability does the branching, so a green run falls through to `output`. |
+| `a6972ce` | **34c** — **dispatch from the UI, part 2: a click RUNS the work, opt-in and on the record**. `hcol serve . --dispatch` executes queued Requests (serve polls on the request path — no supervisor), `↻ retry` on a failed task, review-only merge-back (branch + diffstat surfaced, the human merges). Loopback-only serve pinned by spec. |
+| `b9dc5ea` | **34b** — **dispatch, isolated and on the record**. `Worktrees`: a checkout per task under `.git/hcolumns/worktrees/<key>` on `hcol/<key>`, branch kept on cleanup (the commits are the deliverable). `Audit`: `.hcolumns/audit.jsonl` — what was asked, what ran, who asked (`cli`/`ui`), what *git* says changed. `hcol run --worktree`. |
+| `26a2961` | **34a** — **dispatch from the UI, part 1: a click queues a Request**. Ask box, "▷ dispatch fix" on a Suggestion, `/dispatch`+`/ask` endpoints; `Dispatcher` holds the queue logic. Caught the `AppSource` wrappers' fixed method allow-list hiding new methods (now pinned). |
+| `d812912` | **33e** — **`hcol retry`**: a failed task re-runs as a fresh second task on the same Request; nothing auto-retries (Charris's call). |
+| `e4b0687` | **33d** — **`pipe-pane -o`: a durable output channel that outlives the pane**. Key-derived file, version-agnostic cleaning (ANSI, `\r`, repaint dupes); `answer()` prefers it over `capture-pane`. |
+| `4a22b8a` | **33c** — **survive the shell: reconcile, don't daemonize**. The next `hcol run` re-adopts in-flight tasks and reaps provably-finished panes; `poll` checks finished-on-disk before `alive?`. |
+| `a4c68d2` | **33b** — **a stall it can see, a pane it can kill**. Stall = quiet on both the task log AND tmux `window_activity` for 120s; `stop()` kills the session then SIGKILLs the surviving tree leaf-first. |
 | `743d027` | **33a** — **the first real run: an agent fixed a real bug, and readiness was lying**. Drove `hcol run` against a **live Claude Code** instead of the Echo double: `hcol ask "calc.rb has a bug: add() subtracts instead of adding. Fix it."` produced `a - b` → `a + b` in a real repo, dispatched from a queued Request, with the agent's own hook reporting `turn`, `TOUCHES calc.rb`, `phase reviewing` and `usage` into its task-scoped log — and `finished?` returns true against that real log, so **completion-by-hook holds outside the fixture**. **SIGWINCH does not bite**: the gap predicted to hurt most turns out not to exist here (tmux 3.6a, macOS) — a bracketed paste lands in an idle, detached TUI with no resize hack, watched live. Gastown's SIGWINCH ritual solves something we don't hit; closed by measurement, not code. **Two bugs only a real run could find.** (1) `start()` **never delivered** — it spawned, accepted trust, returned; the earlier "end-to-end" test had called `deliver()` **by hand**, hiding the gap completely. Delivery moved into `poll()`, which also stops a ~10s boot blocking every other task. (2) **Readiness was `/❯/` alone — and the trust dialog draws its selection as `❯ 1. Yes, I trust this folder`.** So the instant `accept_trust` pressed Enter, the still-rendered dialog matched, the prompt was pasted onto a dying screen, delivery was marked done, and the task sat out its **entire timeout** awaiting an answer to a question nothing had been asked. Precisely gastown's bug — a marker that also appears in a state you are not in yet — walked into *immediately after reading their report of it*. The rule, now pinned both ways: scraping is fine for **readiness** (wrong costs one retry), unacceptable for **completion** (wrong costs a truncated answer). 1 spec (308). |
 | `e532588` | **33** — **`hcol run`: the loop closes, and a fix is just a request**. `hcol fix` had been writing requests nobody listened for; this is the consumer, and per Charris's call it dispatches a **Request**, never "a fix". **`FixRequest` is gone as a type** — there is one `Request`, and `kind` (fix/ask/…) + `subject` are **provenance** for a human reading the column; nothing in the runner reads either. So anything that can phrase a prompt queues work (`hcol fix`, the new `hcol ask "<prompt>"`, a hook, a future rule) and the executor is open by construction rather than by a growing case statement. The generalisation split two conflated things: **Request** = the INTENT (a fact — someone asked X at T about Y; immutable, **no state**), **LLMTask** = the EXECUTION (the runner's state machine, hung off it). That split lets a request be **retried** (a second attempt is a second task, not rewritten history) — and turns *"what is outstanding?"* into a question the **graph** answers (a Request with no task referencing it), so **replay safety falls out of the fold** instead of resting on a cursor file that can drift from the log it describes. Verified: replay a log of 2 requests + their 2 tasks → outstanding is 0, so a walk cannot re-fire work. `hcol run [--echo] [--timeout N]`; `--echo` exercises the wiring without spending a token. 5 specs (307). |
 | `06d866c` | **32b** — **clear the first-run trust dialog from a fact, not a guess**. `--dangerously-skip-permissions` does **not** dismiss the workspace-trust dialog — verified live in an untrusted dir rather than taken on faith (hugel3 found the same for a *different* flag; it holds for this one). In a detached pane that dialog is invisible, so a first run would wedge until the wall-clock fired. Charris asked whether a first run could be detected and bypassed with something like `yes`. **Detection: better than a heuristic** — Claude Code records `projects[<abs path>].hasTrustDialogAccepted` in `~/.claude.json`, so *"is a dialog coming?"* is a **fact we look up**. That is what makes the keystroke defensible: Enter is pressed only when the dialog is already known to be there, **confirming an expectation** rather than inferring state from pane bytes. **`yes` is the wrong tool**: it streams `y\n` at *stdin*, but a TUI reads raw keys from the tty and the dialog is a numbered menu with option 1 pre-selected — and `yes` never stops, so after the dialog cleared it would type into the prompt box forever. The bypass is **one Enter**. Also rejected: pre-seeding the config — 200KB+ of global state across 62 projects that Claude Code writes concurrently; corrupting it breaks every repo at once (gastown shipped an atomic-write fix after exactly that). One keystroke into our own pane touches nothing outside the task. 6 specs (302). |
@@ -484,7 +477,7 @@ same column without recompute.
 
 ## 8. NEXT UP — open threads
 
-Layers 1–34c are committed and merged to `main`; tree clean, 395 ex green. The backlog lives in **beads** (`bd ready`;
+Layers 1–35 are committed and merged to `main`; tree clean, 411 ex green. The backlog lives in **beads** (`bd ready`;
 `hcol walk .` → the beads index). What follows is the prose that doesn't fit an issue. **Pick one**
 (decide the load-bearing ones *with* Charris first, per [[feedback-discuss-tradeoffs]] — present the
 trade-off and a worked use case before recommending).
@@ -556,27 +549,20 @@ trade-off and a worked use case before recommending).
   *chooses*. **The UI affordance is now DONE too (34c):** a failed task shows `↻ retry` under
   `--dispatch`, still user-initiated, still a fresh second task on the same Request.
 
-- **Sharpen the `debugging` phase (content facets now exist).** Layer 14 added `source`/`gitdiff`/
-  `output` facets, so a `TestRun`/`LogLine` already shows its captured output. What's *not* done: a
-  facet that **foregrounds the failing assertion** (vs the whole run), and wiring a content facet into
-  `PHASE_PREFERENCE[:debugging]` so the debugging phase auto-opens output/diff rather than `details`+
-  `git`. Both are small (a `Mode#panel` tweak + a resolver entry). Also open: a file's *latest* diff in
-  git-context (`gitdiff` currently applies to `Commit` only — a SourceFile version needs a cheap
-  repo-root signal so `applies?` stays subprocess-free).
+- **Sharpen the `debugging` phase — DONE (35).** A `failure` facet foregrounds the failing assertion and
+  `PHASE_PREFERENCE[:debugging]` leads with it. Leftover filed as `hc-0s3` (a SourceFile's latest diff).
 - **Goal biases *ranking* (the deep one — the hugel-v1 "soil").** Phase reorders *modes* today; the
   next escalation is a goal/relevance term so that *within* a column, goal-relevant entries rank
-  higher. This reaches into the tuner/score (the `session:` seam currently only reaches the
+  higher (`hc-9mi`). This reaches into the tuner/score (the `session:` seam currently only reaches the
   resolver). Load-bearing — work the use case through first.
-- **Goal/phase reaching the multi-session index.** The index walk passes `session: nil`; deriving
+- **Goal/phase reaching the multi-session index (`hc-8y2`).** The index walk passes `session: nil`; deriving
   "which session am I within" from the trail would let phase biasing apply there too.
 
-- **Persistence — accreting on-disk log (layer 16 follow-on).** Snapshot dump/load is built
-  (`hcol save` → JSONL → reload re-projects). Remaining: an *append-as-you-go* log file the
-  `EventLog` writes to per event (not a whole-log dump), so a session accretes on disk as it runs and
-  a crash loses nothing — the true hügel "the mound persists". Pairs naturally with the real async
-  producer (both touch the append path). Also open: let the pull providers (fs/git/ruby) record into
-  a log so a real *code* walk is snapshottable, not just the agent-session demo.
-- **Undo / `:retract`.** The third event kind is designed-in but unimplemented — append a counter-
+- **Persistence — accreting on-disk log (layer 16 follow-on) — PARTLY DONE.** Snapshots (`hcol save`), the
+  bridge log (appended live by the hook) and `.hcolumns/flags.jsonl` / `audit.jsonl` all accrete on disk.
+  Still open: a real *code* walk's `EventLog` writing per-event to disk (today it is log-backed in memory
+  only) — do it when undo (`hc-5pn`) or a frozen snapshot wants it.
+- **Undo / `:retract` (`hc-5pn`).** The third event kind is designed-in but unimplemented — append a counter-
   event referencing an observation's seq, recompute just that edge (local; the edge keeps its
   observation list). This is the *other* feature that justified the log (agent reject/undo); it
   also unlocks frozen-snapshot-at-seq-K (fold events `seq ≤ K`).
@@ -588,13 +574,12 @@ trade-off and a worked use case before recommending).
   log tail. Remaining follow-ons: a **real external agent** as the producer (a Claude Code hook or a
   small bridge appending events) in place of the demo script; and, if an in-process producer is ever
   genuinely wanted, *that* is when the mutex/thread-safety question returns — deliberately not paid for now.
-- **Providers feeding the log.** The pull providers (filesystem/git/ruby) don't yet record into a
-  log — attach a log to their graph (the 2b seam, already in `Graph`) so a real session's *code*
-  context also participates in replay/undo. Not needed for the session demo; do it when undo wants it.
-- **`agent` evidence kind (0.7, ~7d) — confirm the numbers**, and whether the action-is-certain /
+- **Providers feeding the log — DONE (in memory).** Real walks are log-backed: providers record as they
+  expand (`cli.rb` walk/serve build `Graph.new(log: EventLog.new)`).
+- **`agent` evidence kind (0.7, ~7d) — confirm the numbers** (`hc-1it`), and whether the action-is-certain /
   claim-is-uncertain split should be first-class (today: verifiable actions → `structure`,
   assertions → `agent`).
-- **Newest-first session ordering.** The sessions index is alphabetical: `recency` can't separate
+- **Newest-first session ordering (`hc-8v4`).** The sessions index is alphabetical: `recency` can't separate
   the `HAS_SESSION` edges because `structure` doesn't decay (recency stays 1.0). Wants a recency
   notion driven by `observed_at` age independent of the decay curve (touches the tuner/Edge#recency);
   adjacent to the "decaying deterministic confidence" knob already in §9.
