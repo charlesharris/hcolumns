@@ -656,7 +656,15 @@ module HColumns
       beads_dir = beads_root && File.join(beads_root, ".beads") # root_for is the PROJECT root
       lambda do
         parts = [stat_fingerprint(dir)]
-        parts << stat_fingerprint(File.join(repo, ".git", "logs", "HEAD")) if repo
+        if repo
+          parts << stat_fingerprint(File.join(repo, ".git", "logs", "HEAD"))
+          # A dispatched agent commits in its WORKTREE, which moves its branch's
+          # reflog but never the main checkout's logs/HEAD — without these a task's
+          # new commits would never reach its ON_BRANCH/COMMITTED column (hc-jm6).
+          Dir.glob(File.join(repo, ".git", "logs", "refs", "heads", Worktrees::BRANCH_PREFIX, "**", "*")).sort.each do |log|
+            parts << stat_fingerprint(log) if File.file?(log)
+          end
+        end
         if beads_dir && File.directory?(beads_dir)
           Dir.children(beads_dir).sort.each do |entry|
             next if entry == "backup" # bd's backup blobs churn without data changes

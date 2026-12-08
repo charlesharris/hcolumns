@@ -12,6 +12,9 @@ module HColumns
     #     (its authors), from that file's recent history.
     #   * the repo root -> the git *structure*: HEAD + HAS_BRANCH; a Branch ->
     #     POINTS_AT its tip; a Commit -> PARENT commits, CHANGED files, AUTHORED_BY.
+    #   * a dispatched LLMTask -> ON_BRANCH its `hcol/<key>` branch + COMMITTED each
+    #     commit that branch added (hc-jm6). Asked of git, never of the agent: the
+    #     task's prose is a claim, the branch and its commits are the record.
     #
     # So the repo root is the entrypoint into "git headspace" (the `git` lens lifts
     # these families), navigated with the same columns. Authors reuse the
@@ -38,6 +41,41 @@ module HColumns
         args += ["--", path] if path
         out, _err, status = Open3.capture3("git", "-C", repo, *args)
         return ["(diff unavailable)"] unless status.success? && !out.strip.empty?
+
+        lines = out.split("\n")
+        return lines if lines.size <= limit
+
+        lines.first(limit) + ["… (#{lines.size - limit} more lines truncated)"]
+      end
+
+      # The commit a dispatched-work branch was CUT from — its fork point — so
+      # "what did this task add" is a range with a fixed bottom. Not merge-base:
+      # once the branch is merged, merge-base(HEAD, branch) IS the tip and the
+      # task's work would vanish from its own node. The branch's oldest reflog
+      # entry records the creation point exactly (`worktree add -b` writes
+      # "branch: Created from …"); it is trusted only when it says so, because an
+      # expired reflog's oldest entry is just some mid-branch commit. Fallback:
+      # merge-base, right for an unmerged branch. nil when neither answers.
+      def self.fork_point(repo, branch)
+        out, _err, status = Open3.capture3("git", "-C", repo, "reflog", "show", "--format=%H%x1f%gs",
+                                           "refs/heads/#{branch}")
+        if status.success?
+          sha, subject = out.split("\n").last.to_s.split("\x1f", 2)
+          return sha if sha && !sha.empty? && subject.to_s.start_with?("branch: Created from")
+        end
+        out, _err, status = Open3.capture3("git", "-C", repo, "merge-base", "HEAD", "refs/heads/#{branch}")
+        status.success? && !out.strip.empty? ? out.strip : nil
+      end
+
+      # The whole range a branch added (`base..tip`, --stat + patch), bounded like
+      # `show` — the reviewer's diff for a dispatched task, one panel instead of
+      # one commit at a time.
+      def self.range_diff(repo, base, tip, limit: 600)
+        return ["(no fork point — diff unavailable)"] unless base && tip
+
+        out, _err, status = Open3.capture3("git", "-C", repo, "diff", "--stat", "-p", "--no-color", "#{base}..#{tip}")
+        return ["(diff unavailable)"] unless status.success?
+        return ["(no changes on this branch)"] if out.strip.empty?
 
         lines = out.split("\n")
         return lines if lines.size <= limit
@@ -151,6 +189,10 @@ module HColumns
           (File.file?(path) && path.start_with?("#{@root}/")) || repo_root_dir?(path)
         when "git.branch", "git.commit"
           node.properties[:repo] == @root
+        when "agent.task"
+          # Cheap on purpose (no subprocess): whether the branch exists is the
+          # expansion's question, and a task with no branch just expands to nothing.
+          !node.properties[:task_key].to_s.empty?
         else
           false
         end
@@ -167,6 +209,7 @@ module HColumns
           end
         when "git.branch" then expand_branch(node, graph, now: now)
         when "git.commit" then expand_commit(node, graph, now: now)
+        when "agent.task" then expand_task(node, graph, now: now)
         end
       end
 
@@ -227,6 +270,41 @@ module HColumns
           observe(graph, node,target, :CHANGED, weight: 1.0, kind: :history,
                   at: meta[:date] || now, summary: "changed in #{short(sha)}")
         end
+      end
+
+      # A dispatched task -> the branch its worktree committed on + the commits it
+      # added (fork..tip). The Branch is the SAME node the repo walk reaches via
+      # HAS_BRANCH (same identity), and each Commit the same one blame and history
+      # reach, so the diff/blame/history facets need nothing new to follow the
+      # work. A task run without --worktree has no branch and expands to nothing.
+      def expand_task(node, graph, now:)
+        name = Worktrees.branch_name(node.properties[:task_key])
+        branch = branches.find { |b| b[:name] == name } or return
+
+        fork = self.class.fork_point(@root, name)
+        target = graph.add_node(branch_node(branch))
+        stat = fork && git("diff", "--shortstat", "#{fork}..#{branch[:tip]}").strip
+        detail = stat.nil? ? "" : " · #{stat.empty? ? 'no changes' : stat}"
+        observe(graph, node, target, :ON_BRANCH, weight: 1.0, kind: :structure,
+                at: branch[:date] || now, summary: "branch #{name}#{detail}")
+        return unless fork
+
+        task_commits(fork, branch[:tip]).each do |meta|
+          commit = graph.add_node(commit_node(meta))
+          observe(graph, node, commit, :COMMITTED, weight: 1.0, kind: :history,
+                  at: meta[:date] || now, summary: "committed #{short(meta[:sha])} #{meta[:subject]}".strip)
+        end
+      end
+
+      # Commits in fork..tip, newest first, bounded like a file's history.
+      def task_commits(fork, tip)
+        git("log", "-#{MAX_COMMITS}", "--format=%H%x1f%an%x1f%aI%x1f%P%x1f%s", "#{fork}..#{tip}")
+          .each_line.filter_map do |line|
+            sha, author, iso, parents, subject = line.chomp.split("\x1f")
+            next if sha.to_s.empty?
+
+            { sha: sha, author: author, date: parse_time(iso), parents: (parents || "").split, subject: subject.to_s }
+          end
       end
 
       def repo_root_dir?(path)

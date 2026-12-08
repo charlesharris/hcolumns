@@ -46,6 +46,13 @@ module HColumns
     attr_reader :repo
 
     def branch_for(key)
+      self.class.branch_name(key)
+    end
+
+    # The branch a task key's work lands on, derivable WITHOUT a Worktrees (or a
+    # repo) in hand — the git provider uses it to find a dispatched task's branch
+    # from nothing but the LLMTask node's key.
+    def self.branch_name(key)
       "#{BRANCH_PREFIX}/#{sanitize(key)}"
     end
 
@@ -158,9 +165,11 @@ module HColumns
 
     # Same character class the tmux session name uses — a key reaches a branch name,
     # a directory name and a session name, and all three have to survive it.
-    def sanitize(key)
+    def self.sanitize(key)
       key.to_s.gsub(/[^a-zA-Z0-9_-]/, "-")
     end
+
+    def sanitize(key) = self.class.sanitize(key)
 
     def capture(dir, *args)
       out, err, status = Open3.capture3("git", "-C", dir, *args)

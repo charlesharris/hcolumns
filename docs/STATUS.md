@@ -1,21 +1,21 @@
 # hcolumns — Status & Handoff
 
-**Updated:** 2026-12-08 · **Branch:** `main` (through 35 — UI dispatch closed, debugging phase sharpened) · **Tests:** 411 examples, 0 failures · **Runtime deps:** none required (`ruby-mysql` is a *soft* dep — without it only the beads provider is off)
+**Updated:** 2026-12-08 · **Branch:** `main` (through 36 — a dispatched task's branch is walkable) · **Tests:** 420 examples, 0 failures · **Runtime deps:** none required (`ruby-mysql` is a *soft* dep — without it only the beads provider is off)
 
 This is the "where we are / how to resume" doc. For the *why* see [`DESIGN.md`](DESIGN.md)
 (the charter); deeper decision history lives in the project memory.
 
-> ✅ **All work is committed, merged, and pushed** (working tree clean, 411 ex green, `main` in sync with
-> `origin/main`). `main` holds through **35**: hc-4s4's runner robustness fully closed (stall detector,
+> ✅ **All work is committed, merged, and pushed** (working tree clean, 420 ex green, `main` in sync with
+> `origin/main`). `main` holds through **36**: hc-4s4's runner robustness fully closed (stall detector,
 > tree-reaping stop, reconcile/survive-the-shell, durable pipe-pane output, user-initiated `hcol retry`),
 > **the whole UI-dispatch hop — the guiding star's last hop — CLOSED** (a click queues a Request (34a);
 > with `hcol serve . --dispatch` it *runs*, worktree-isolated on `hcol/<key>`, recorded in
 > `.hcolumns/audit.jsonl`, branch surfaced for review-only merge-back (34b/34c)), and the `debugging`
-> phase now opens on a **failing-assertion facet** (35). `hc-4s4` is closed.
+> phase now opens on a **failing-assertion facet** (35), and a dispatched task's work is **walkable**:
+> `LLMTask` → `ON_BRANCH` its `hcol/<key>` branch → `COMMITTED` commits → diff/blame (36). `hc-4s4` is closed.
 >
 > **▶ RESUME HERE:** `bd ready` — the §8 prose was filed as beads on 2026-12-08. Agreed order:
-> **`hc-jm6`** (a dispatched task's branch as a first-class graph node, so `gitdiff`/blame reach it) →
-> **`hc-9mi`** goal biases ranking (the hugel-v1 "soil"; work the use case through with Charris first)
+> ~~`hc-jm6`~~ (done, 36) → **`hc-9mi`** goal biases ranking (the hugel-v1 "soil"; work the use case through with Charris first)
 > → **`hc-xj4`** lexical index → **`hc-5pn`** undo / `:retract`.
 >
 > **Where we are (the arc so far):** property graph → columns → cascade/TUI → lazy providers
@@ -101,8 +101,8 @@ This is the "where we are / how to resume" doc. For the *why* see [`DESIGN.md`](
 > SourceFile gitdiff, `hc-27q` concurrent-runner race, `hc-8v4` newest-first sessions, `hc-8y2`
 > phase in the index, `hc-1it` agent-evidence numbers) and `hc-4s4` closed.
 >
-> **Pick up next:** `bd ready`. Agreed order (Charris, 2026-12-08): **`hc-jm6` task branch as a graph
-> node** → **`hc-9mi` goal biases ranking** (work a use case through with Charris FIRST) →
+> **Pick up next:** `bd ready`. Agreed order (Charris, 2026-12-08): ~~`hc-jm6` task branch as a graph
+> node~~ (36) → **`hc-9mi`** goal biases ranking** (work a use case through with Charris FIRST) →
 > **`hc-xj4` lexical index** → **`hc-5pn` undo / `:retract`**. Charris earns architecture through
 > worked use cases — see project memory.
 
@@ -140,6 +140,7 @@ source is just a new provider that appends observations.
 
 | Commit | Layer |
 |---|---|
+| `HEAD` | **36** — **a dispatched task's work is walkable (`hc-jm6`)**. The git provider recognizes an `LLMTask` and asks *git* (never the agent) what it did: `ON_BRANCH` → its `hcol/<key>` Branch (diffstat in the summary; the SAME node the repo walk reaches via `HAS_BRANCH`) and `COMMITTED` → each commit the branch added, as real `Commit` nodes, so diff/blame/history follow with no new facets. The range has an honest bottom: the branch's **fork point** from its creation reflog entry (`branch: Created from …`, trusted only when it says so), falling back to merge-base — NOT merge-base first, which collapses to the tip once the branch is merged and would erase the task's work from its own node. `gitdiff` now applies to an `hcol/` Branch as the WHOLE range (`fork..tip`), and `Branch` leads with it; ordinary branches don't get it (no honest fork point). The serve's refresh probe now watches `hcol/*` reflogs, since a worktree commit never touches the main `logs/HEAD`. 9 specs over a real repo + worktree; verified end-to-end through a bridge log. |
 | `56ae75e` | **35** — **the debugging phase opens on the evidence: a failing-assertion facet**. A `failure` facet foregrounds *why* a red `TestRun` failed (marker line, the detail window under it, expected/actual, first file:line), keyed on output SHAPE rather than a per-framework matrix. `PHASE_PREFERENCE[:debugging]` is now `failure output gitdiff diff details`; applicability does the branching, so a green run falls through to `output`. |
 | `a6972ce` | **34c** — **dispatch from the UI, part 2: a click RUNS the work, opt-in and on the record**. `hcol serve . --dispatch` executes queued Requests (serve polls on the request path — no supervisor), `↻ retry` on a failed task, review-only merge-back (branch + diffstat surfaced, the human merges). Loopback-only serve pinned by spec. |
 | `b9dc5ea` | **34b** — **dispatch, isolated and on the record**. `Worktrees`: a checkout per task under `.git/hcolumns/worktrees/<key>` on `hcol/<key>`, branch kept on cleanup (the commits are the deliverable). `Audit`: `.hcolumns/audit.jsonl` — what was asked, what ran, who asked (`cli`/`ui`), what *git* says changed. `hcol run --worktree`. |
@@ -477,7 +478,7 @@ same column without recompute.
 
 ## 8. NEXT UP — open threads
 
-Layers 1–35 are committed and merged to `main`; tree clean, 411 ex green. The backlog lives in **beads** (`bd ready`;
+Layers 1–36 are committed and merged to `main`; tree clean, 420 ex green. The backlog lives in **beads** (`bd ready`;
 `hcol walk .` → the beads index). What follows is the prose that doesn't fit an issue. **Pick one**
 (decide the load-bearing ones *with* Charris first, per [[feedback-discuss-tradeoffs]] — present the
 trade-off and a worked use case before recommending).
@@ -538,8 +539,8 @@ trade-off and a worked use case before recommending).
   an interactive approval loop without defeating dispatch — so the compensation is layered and mostly
   preventive: loopback-only serve (no `--host`, now pinned by a spec because adding one would quietly make
   a click remote code execution), opt-in execution, worktree isolation; the audit log covers the rest
-  detectively. A worktree is NOT a sandbox and the code says so. *Still open:* a task's branch as a
-  first-class graph node (see the resume banner). `hc-4s4`.
+  detectively. A worktree is NOT a sandbox and the code says so. A task's branch is now a first-class
+  graph node (36, `hc-jm6`). `hc-4s4`.
 - **Retry — DONE for the CLI (33e), USER-initiated by decision (Charris's call).** `hcol retry [task-key]`
   re-runs failed work as a fresh SECOND task on the same Request (history isn't rewritten — the failed
   task stays as what happened, and `outstanding` stays satisfied so a later `hcol run` won't also re-fire

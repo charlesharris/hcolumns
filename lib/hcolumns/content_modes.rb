@@ -134,10 +134,14 @@ module HColumns
     end
 
     def applies?(node)
+      return task_branch?(node) if node.type == :Branch
+
       DIFF_TYPES.include?(node.type) && !node.properties[:sha].nil? && !node.properties[:repo].nil?
     end
 
     def panel(node, workspace, now:)
+      return branch_panel(node) if node.type == :Branch
+
       sha = node.properties[:sha]
       path = node.properties[:path] # present only on a CommitFile -> scope the diff
       lines = Providers::Git.show(node.properties[:repo], sha, path: path, limit: MAX_LINES)
@@ -149,6 +153,25 @@ module HColumns
     end
 
     private
+
+    # A dispatched task's branch (hc-jm6) diffs as ONE range — everything the task
+    # added since its fork point — because "what did the agent do" is a question
+    # about the whole branch, not its first commit. Only `hcol/` branches: their
+    # fork point is one we created, so the range has an honest bottom; `main`'s
+    # oldest reflog entry would make its "diff" the project's whole history.
+    def task_branch?(node)
+      node.properties[:name].to_s.start_with?("#{Worktrees::BRANCH_PREFIX}/") &&
+        !node.properties[:tip].nil? && !node.properties[:repo].nil?
+    end
+
+    def branch_panel(node)
+      repo = node.properties[:repo]
+      branch = node.properties[:name]
+      fork = Providers::Git.fork_point(repo, branch)
+      lines = Providers::Git.range_diff(repo, fork, node.properties[:tip], limit: MAX_LINES)
+      label = "DIFF #{branch} — #{fork ? fork[0, 7] : '?'}..#{node.properties[:tip].to_s[0, 7]}"
+      Panel.new(node: node, mode: name, sections: [PanelSection.new(heading: label, lines: lines)])
+    end
 
     # The zoom-out affordances on a file-scoped diff: the full commit (unscoped diff
     # + its history) and the file as it stands now.

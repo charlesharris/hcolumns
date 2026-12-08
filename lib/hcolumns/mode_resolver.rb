@@ -24,6 +24,9 @@ module HColumns
       # sections to the top and dimming the rest — never hiding.
       Directory: %i[default filesystem git beads session details],
       Commit: %i[gitdiff default details],
+      # gitdiff applies only to a dispatched task's `hcol/` branch (its whole
+      # range), so `main` and friends fall through to their relations.
+      Branch: %i[gitdiff default details],
       CommitFile: %i[gitdiff commitsource details], # diff-first (blame arrival asks "what changed"), source a tab away
       ProposedChange: %i[diff reviewer details],
       # `failure` leads, but only ever renders for a run that FAILED — its
