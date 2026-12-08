@@ -53,6 +53,18 @@ module HColumns
       flag_level ? FLAG_BIAS.fetch(flag_level, 1.0) : 1.0
     end
 
+    # Goal relevance (hc-9mi) — a multiplier by hops from the nearest :goal
+    # anchor, decaying with distance. Same opinion layer as flags and for the
+    # same reason: it re-ranks, confidence keeps reporting the evidence. The
+    # anchor itself sits at 0 (:goal is not in FLAG_BIAS, so it isn't counted
+    # twice). Gentler than a flag one hop out on purpose — proximity is a
+    # hint about relevance, an explicit flag is a statement of it.
+    GOAL_BIAS = { 0 => 1.5, 1 => 1.4, 2 => 1.15 }.freeze
+
+    def goal_bias(distance)
+      distance ? GOAL_BIAS.fetch(distance, 1.0) : 1.0
+    end
+
     # Confidence and the floor are pure evidence (the tuner); the lens delegates.
     def confidence(edge, now:)
       tuner.confidence(edge, now: now)

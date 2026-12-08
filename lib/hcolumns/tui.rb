@@ -89,6 +89,7 @@ module HColumns
       when "+", "=" then @cascade.flag_selected(:up)
       when "x" then @cascade.flag_selected(:exclude)
       when "u" then @cascade.flag_selected(:clear)
+      when "g" then @cascade.flag_selected(:goal)
       when "q", :ctrl_c, :escape then :quit
       end
     end

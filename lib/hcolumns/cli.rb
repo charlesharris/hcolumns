@@ -23,6 +23,7 @@ module HColumns
       when "json" then emit_json(@argv.first)
       when "save" then save(@argv[0], @argv[1])
       when "flag" then flag_path(@argv[0], @argv[1])
+      when "goal" then flag_path(@argv[0], "goal")
       when "produce" then produce(@argv[0], @argv[1])
       when "bridge" then bridge
       when "init" then init(@argv.first)
@@ -921,21 +922,44 @@ module HColumns
       FlagStore.new(File.join(root, ".hcolumns", "flags.jsonl"))
     end
 
-    # `hcol flag <path> <up|down|exclude|clear>` — flag a file/dir without
-    # opening the TUI (the bulk entry point; the walk replays it next time).
-    def flag_path(path_arg, level)
+    # `hcol flag <path|bead-id> <up|down|exclude|goal|clear>` — flag a node
+    # without opening the TUI (the bulk entry point; the walk replays it next
+    # time). `hcol goal <path|bead-id>` is the :goal shorthand (hc-9mi).
+    def flag_path(target_arg, level)
       level = level&.to_sym
-      path = path_arg && File.expand_path(path_arg)
-      unless path && File.exist?(path) && Graph::FLAG_LEVELS.include?(level)
-        warn "usage: hcol flag <path> <up|down|exclude|clear>"
+      node, root = flag_target(target_arg)
+      unless node && Graph::FLAG_LEVELS.include?(level)
+        warn "usage: hcol flag <path|bead-id> <#{Graph::FLAG_LEVELS.join('|')}>"
         return 1
       end
 
-      node = Providers::Filesystem.node_for(path)
-      root = Providers::Git.repo_root(path) || (File.directory?(path) ? path : File.dirname(path))
-      flag_store_for(root).append(node_id: node.id, level: level, by: ENV["USER"] || "user", at: now)
-      puts "⚑ #{level} #{path_arg}"
+      payload = { node_id: node.id, level: level, by: ENV["USER"] || "user", at: now }
+      # A goal carries its anchor so the next walk can materialize it even if the
+      # walk never reaches it (Workspace#materialize_goals).
+      payload[:anchor] = Workspace.anchor_for(node) if level == :goal
+      flag_store_for(root).append(payload)
+      puts "#{level == :goal ? '◎' : '⚑'} #{level} #{target_arg}"
       0
+    end
+
+    # [node, store-root] for a flag target: a path on disk, else a bead id in
+    # this project's beads DB. The bead node is a stub (id + root) — enough for
+    # the beads provider to expand it; the index walk fills in its title.
+    def flag_target(arg)
+      return nil unless arg
+
+      path = File.expand_path(arg)
+      if File.exist?(path)
+        root = Providers::Git.repo_root(path) || (File.directory?(path) ? path : File.dirname(path))
+        return [Providers::Filesystem.node_for(path), root]
+      end
+
+      beads_root = Providers::Beads.root_for(Dir.pwd)
+      return nil unless beads_root && arg.match?(/\A[\w-]+-[\w.]+\z/)
+
+      bead = Node.new(type: :Bead, identity: { scheme: "bead", key: arg },
+                      properties: { name: arg, bead_id: arg, beads_root: beads_root })
+      [bead, Providers::Git.repo_root(Dir.pwd) || beads_root]
     end
 
     def fixture_workspace
@@ -982,11 +1006,15 @@ module HColumns
                                      (default: src/orders.rb in the demo graph)
           hcol walk [dir|path]       interactively walk the cascade (arrows/hjkl;
                                      Tab cycles the column's modes, [ ] move the confidence floor,
-                                     + - x u flag the selection up/down/excluded/clear)
+                                     + - x u flag the selection up/down/excluded/clear,
+                                     g makes it the goal — its neighbourhood ranks up)
                                      (a real dir is indexed lazily; default: demo repo root)
-          hcol flag <path> <up|down|exclude|clear>
-                                     flag a file/dir without the TUI; persists to
+          hcol flag <path|bead-id> <up|down|exclude|goal|clear>
+                                     flag a file/dir/bead without the TUI; persists to
                                      .hcolumns/flags.jsonl and replays on every walk
+          hcol goal <path|bead-id>   shorthand for `flag … goal`: what you're working on —
+                                     nodes within 2 hops of it rank higher in every column
+                                     (ranking only; confidence is untouched)
           hcol serve session         YOUR live session as the root (needs .hcolumns/live.jsonl):
                                      descend IN_PROJECT to reach the files/git/beads strata
           hcol walk session          …same, in the terminal

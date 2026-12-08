@@ -38,14 +38,43 @@ module HColumns
     # as an event (and persisted, when a store is attached, so it outlives the
     # session). `by` defaults to the local user for attribution in rank reasons.
     def flag(node_id, level, at:, by: nil)
-      payload = @graph.flag(node_id: node_id, level: level, by: by || ENV["USER"] || "user", at: at)
+      anchor = level == :goal ? self.class.anchor_for(@graph.node(node_id)) : nil
+      payload = @graph.flag(node_id: node_id, level: level, by: by || ENV["USER"] || "user", at: at,
+                            anchor: anchor)
       @flag_store&.append(payload)
+      materialize_goals(now: at) if level == :goal
       payload
     end
 
     # Replay persisted flags (a prior session's judgments) into this graph.
-    def replay_flags
-      @flag_store ? @flag_store.replay(@graph) : 0
+    def replay_flags(now: Time.now)
+      count = @flag_store ? @flag_store.replay(@graph) : 0
+      materialize_goals(now: now)
+      count
+    end
+
+    # A goal pulls on its NEIGHBOURHOOD (hc-9mi), which only exists once the
+    # anchor is expanded — a claimed bead's TOUCHES edges are what put its files
+    # one hop away. So every goal anchor is materialized (from the snapshot its
+    # flag carries, if the walk never reached it) and expanded up front: the one
+    # place the pull model is pre-empted, and only for the nodes the user named.
+    def materialize_goals(now:)
+      @graph.goal_ids.each do |id|
+        unless @graph.node(id)
+          snap = @graph.flag_info(id)[:anchor] or next
+          add_node(Node.new(type: snap[:type], identity: snap[:identity], properties: snap[:properties] || {}))
+        end
+        expand(id, now: now) if @graph.node(id)
+      end
+    end
+
+    # Enough of a node to rebuild it: type, identity and its SCALAR properties
+    # (outputs, hunks and other bulk stay behind — a provider re-derives them).
+    def self.anchor_for(node)
+      return nil unless node
+
+      scalars = node.properties.select { |_, v| v.is_a?(String) || v.is_a?(Symbol) || v.is_a?(Numeric) }
+      { type: node.type, identity: node.identity, properties: scalars }
     end
 
     def node(id)

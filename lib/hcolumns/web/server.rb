@@ -349,11 +349,14 @@ module HColumns
           dock.textContent = lines.join('\n');
         }
 
-        // Flag the selected item's target: - down, +/= up, x exclude, u clear
+        // Flag the selected item's target: - down, +/= up, x exclude, g goal, u clear
         // (same keys as the TUI). The flag lands as an event server-side; every
         // open column re-fetches so the re-ranking shows immediately.
         document.addEventListener('keydown', async (e) => {
-          const level = { '-': 'down', '+': 'up', '=': 'up', 'x': 'exclude', 'u': 'clear' }[e.key];
+          // Typing in the ask box is prose, not a flag key — without this, asking
+          // "fix the exporter" flagged the selection on every x and u.
+          if (e.target.closest && e.target.closest('input, textarea, [contenteditable]')) return;
+          const level = { '-': 'down', '+': 'up', '=': 'up', 'x': 'exclude', 'g': 'goal', 'u': 'clear' }[e.key];
           if (!level || !selected || !selected.target_id) return;
           const u = new URL('/flag', location.origin);
           u.searchParams.set('id', selected.target_id);

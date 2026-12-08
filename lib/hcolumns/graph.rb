@@ -14,7 +14,13 @@ module HColumns
     # which records nothing.
     # The vocabulary of human node flags: ranking opinion, folded beside (never
     # into) the evidence. :clear removes a flag (last-flag-wins is the undo).
-    FLAG_LEVELS = %i[up down exclude clear].freeze
+    # :goal is "this is what I'm working on" (hc-9mi): like :up it is one
+    # human judgment on one node, but its bias reaches the node's NEIGHBOURHOOD —
+    # see #goal_distance. Mutually exclusive with up/down like any flag level.
+    FLAG_LEVELS = %i[up down exclude goal clear].freeze
+
+    # How far a goal's pull reaches, in hops over materialized edges.
+    GOAL_HOPS = 2
 
     def initialize(log: nil)
       @nodes = {}
@@ -107,10 +113,14 @@ module HColumns
     # Record + fold a human flag on a node. This is opinion, not evidence: it
     # never touches an edge or its confidence — lenses read it as a score bias
     # (see Lens#bias), so the inspector keeps showing the untouched truth.
-    def flag(node_id:, level:, by: nil, at: nil)
+    # `anchor` (goals only) is a small snapshot of the node — type, identity,
+    # scalar properties — so a later walk can re-materialize a goal it never
+    # walked to (a claimed bead, reached only through the beads index).
+    def flag(node_id:, level:, by: nil, at: nil, anchor: nil)
       raise ArgumentError, "unknown flag level: #{level.inspect}" unless FLAG_LEVELS.include?(level)
 
       payload = { node_id: node_id, level: level, by: by, at: at }
+      payload[:anchor] = anchor if anchor
       @log&.append(kind: :flag, at: at, payload: payload)
       apply_flag(payload)
       payload
@@ -133,6 +143,46 @@ module HColumns
 
     def flag_info(node_id)
       @flags[node_id]
+    end
+
+    # The nodes currently flagged :goal — the anchors of goal-relevance.
+    def goal_ids
+      @flags.select { |_, payload| payload[:level] == :goal }.keys
+    end
+
+    # Hops from the nearest goal anchor (0 = an anchor itself), or nil when the
+    # node is out of reach or no goal is set. Proximity, not text: a claimed
+    # bead's TOUCHES edges already point at its files, so "near the goal" is a
+    # question the graph can answer (Charris's call — option A; a lexical
+    # anchor source can layer on later). Undirected, because relevance doesn't
+    # care which way the evidence was recorded (a file is near the bead that
+    # touches it). Only MATERIALIZED edges count — the pull model holds.
+    def goal_distance(node_id)
+      goal_distances[node_id]
+    end
+
+    def goal_distances
+      anchors = goal_ids
+      return {} if anchors.empty?
+
+      # Topology only changes when an edge is added (observations fold into an
+      # existing one), so edge count + anchors is a sound cache key.
+      key = [@edges.size, anchors]
+      return @goal_cache[1] if @goal_cache && @goal_cache[0] == key
+
+      neighbours = Hash.new { |h, k| h[k] = [] }
+      @edges.each_value do |edge|
+        neighbours[edge.subject_id] << edge.target_id
+        neighbours[edge.target_id] << edge.subject_id
+      end
+      dist = anchors.to_h { |id| [id, 0] }
+      frontier = anchors
+      1.upto(GOAL_HOPS) do |hop|
+        frontier = frontier.flat_map { |id| neighbours.fetch(id, []) }.uniq.reject { |id| dist.key?(id) }
+        frontier.each { |id| dist[id] = hop }
+      end
+      @goal_cache = [key, dist]
+      dist
     end
 
     def edges

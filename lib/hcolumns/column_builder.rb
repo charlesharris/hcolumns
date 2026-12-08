@@ -25,7 +25,8 @@ module HColumns
         flag = @graph.flag_info(edge.target_id)     # the user's judgment on the target
         next if flag && flag[:level] == :exclude    # flagged out of view (facets still show it)
 
-        ColumnEntry.new(edge: edge, target: target, now: now, lens: @lens, flag: flag)
+        ColumnEntry.new(edge: edge, target: target, now: now, lens: @lens, flag: flag,
+                        goal_distance: @graph.goal_distance(edge.target_id))
       end
 
       groups = entries

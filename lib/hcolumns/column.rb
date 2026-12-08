@@ -5,13 +5,14 @@ module HColumns
   # target, carrying its derived confidence/recency/maturity, its score, and the
   # provenance behind it.
   class ColumnEntry
-    attr_reader :edge, :target, :score, :confidence, :recency, :maturity, :flag
+    attr_reader :edge, :target, :score, :confidence, :recency, :maturity, :flag, :goal_distance
 
-    def initialize(edge:, target:, now:, lens:, flag: nil)
+    def initialize(edge:, target:, now:, lens:, flag: nil, goal_distance: nil)
       @edge = edge
       @target = target
       @flag = flag # the user's up/down judgment on the target, if any
-      @score = lens.score(edge, now: now) * lens.bias(flag && flag[:level])
+      @goal_distance = goal_distance # hops from the nearest :goal anchor, if in reach
+      @score = lens.score(edge, now: now) * lens.bias(flag && flag[:level]) * lens.goal_bias(goal_distance)
       @confidence = lens.confidence(edge, now: now) # untouched by flags: evidence, not opinion
       @recency = edge.recency(now: now)
       @maturity = edge.maturity(now: now) # structural truth, unaffected by the lens
@@ -30,7 +31,7 @@ module HColumns
       kinds = edge.evidence_kinds.map(&:to_s).join("+")
       summary = edge.observations.map(&:evidence_summary).compact.first
       base = summary || "#{edge.observations.size} observation(s)"
-      "#{base} [#{kinds}]; conf #{format('%.2f', confidence)}#{flag_note}"
+      "#{base} [#{kinds}]; conf #{format('%.2f', confidence)}#{flag_note}#{goal_note}"
     end
 
     # The visible trace of a bias — so a reordered column never looks like the
@@ -40,6 +41,13 @@ module HColumns
 
       by = flag[:by] ? " (#{flag[:by]})" : ""
       " · ⚑#{flag[:level]}#{by}"
+    end
+
+    # Why a goal moved this entry: "◎goal" on an anchor, "◎goal+1" one hop out.
+    def goal_note
+      return "" unless goal_distance
+
+      goal_distance.zero? ? "" : " · ◎goal+#{goal_distance}"
     end
   end
 
