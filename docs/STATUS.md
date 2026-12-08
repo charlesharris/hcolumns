@@ -1,22 +1,22 @@
 # hcolumns — Status & Handoff
 
-**Updated:** 2026-12-08 · **Branch:** `main` (through 36 — a dispatched task's branch is walkable) · **Tests:** 420 examples, 0 failures · **Runtime deps:** none required (`ruby-mysql` is a *soft* dep — without it only the beads provider is off)
+**Updated:** 2026-12-08 · **Branch:** `main` (through 37 — goals bias ranking) · **Tests:** 427 examples, 0 failures · **Runtime deps:** none required (`ruby-mysql` is a *soft* dep — without it only the beads provider is off)
 
 This is the "where we are / how to resume" doc. For the *why* see [`DESIGN.md`](DESIGN.md)
 (the charter); deeper decision history lives in the project memory.
 
-> ✅ **All work is committed, merged, and pushed** (working tree clean, 420 ex green, `main` in sync with
-> `origin/main`). `main` holds through **36**: hc-4s4's runner robustness fully closed (stall detector,
+> ✅ **All work is committed, merged, and pushed** (working tree clean, 427 ex green, `main` in sync with
+> `origin/main`). `main` holds through **37**: hc-4s4's runner robustness fully closed (stall detector,
 > tree-reaping stop, reconcile/survive-the-shell, durable pipe-pane output, user-initiated `hcol retry`),
 > **the whole UI-dispatch hop — the guiding star's last hop — CLOSED** (a click queues a Request (34a);
 > with `hcol serve . --dispatch` it *runs*, worktree-isolated on `hcol/<key>`, recorded in
 > `.hcolumns/audit.jsonl`, branch surfaced for review-only merge-back (34b/34c)), and the `debugging`
 > phase now opens on a **failing-assertion facet** (35), and a dispatched task's work is **walkable**:
-> `LLMTask` → `ON_BRANCH` its `hcol/<key>` branch → `COMMITTED` commits → diff/blame (36). `hc-4s4` is closed.
+> `LLMTask` → `ON_BRANCH` its `hcol/<key>` branch → `COMMITTED` commits → diff/blame (36), and a **goal biases ranking**
+> (37): `hcol goal <path|bead-id>` / `g` lifts everything within 2 hops of what you're working on. `hc-4s4` is closed.
 >
 > **▶ RESUME HERE:** `bd ready` — the §8 prose was filed as beads on 2026-12-08. Agreed order:
-> ~~`hc-jm6`~~ (done, 36) → **`hc-9mi`** goal biases ranking (the hugel-v1 "soil"; work the use case through with Charris first)
-> → **`hc-xj4`** lexical index → **`hc-5pn`** undo / `:retract`.
+> ~~`hc-jm6`~~ (36) → ~~`hc-9mi`~~ (37) → **`hc-xj4`** lexical index (also the goal's second anchor source) → **`hc-5pn`** undo / `:retract`.
 >
 > **Where we are (the arc so far):** property graph → columns → cascade/TUI → lazy providers
 > (fs/naming/git/ruby) → lenses → two-mode confidence → **event log** under the read-model →
@@ -95,15 +95,14 @@ This is the "where we are / how to resume" doc. For the *why* see [`DESIGN.md`](
 > fixed a real bug from a queued request.**
 >
 > **Where the frontier is:** the agent loop is closed AND hardened (33b–33e) AND reachable from the
-> browser (34a–34c). What's left is making what dispatch *produces* walkable, then the "soil" work that
-> makes ranking goal-aware. The backlog is now fully in beads — §8's prose bullets were filed on
+> browser (34a–34c); what dispatch *produces* is walkable (36) and ranking is goal-aware (37). The backlog is now fully in beads — §8's prose bullets were filed on
 > 2026-12-08 (`hc-jm6` task branch node, `hc-9mi` goal ranking, `hc-5pn` undo/`:retract`, `hc-0s3`
 > SourceFile gitdiff, `hc-27q` concurrent-runner race, `hc-8v4` newest-first sessions, `hc-8y2`
 > phase in the index, `hc-1it` agent-evidence numbers) and `hc-4s4` closed.
 >
 > **Pick up next:** `bd ready`. Agreed order (Charris, 2026-12-08): ~~`hc-jm6` task branch as a graph
-> node~~ (36) → **`hc-9mi`** goal biases ranking** (work a use case through with Charris FIRST) →
-> **`hc-xj4` lexical index** → **`hc-5pn` undo / `:retract`**. Charris earns architecture through
+> node~~ (36) → ~~`hc-9mi` goal biases ranking~~ (37) →
+> **`hc-xj4` lexical index** (also feeds goal anchors — 10/17 beads link no files) → **`hc-5pn` undo / `:retract`**. Charris earns architecture through
 > worked use cases — see project memory.
 
 ---
@@ -140,6 +139,7 @@ source is just a new provider that appends observations.
 
 | Commit | Layer |
 |---|---|
+| `9e0b9f3` | **37** — **a goal biases ranking (`hc-9mi`, the hugel-v1 "soil")**. Worked through with Charris first; **option A**: a goal is a NODE the user names, relevance is graph PROXIMITY. `:goal` is a new flag level (one human judgment on one node, so it rides the whole flag path: `flags.jsonl`, `/flag`, CLI, keys), but its bias reaches the neighbourhood: `Graph#goal_distance` is an undirected BFS (≤2 hops, materialized edges only, cached on edge count + anchors) and `Lens#goal_bias` multiplies the score 1.5/1.4/1.15 by hop — the opinion layer beside `bias(flag)`, so confidence never moves and the rank reason shows `◎goal+1`. A goal flag carries a scalar **anchor snapshot**, so a walk that never reached the bead re-materializes and expands it (`Workspace#materialize_goals`, the one place the pull model is pre-empted, only for nodes the user named). `hcol goal <path\|bead-id>`, `g` in TUI + web. Also fixed: the web flag keys fired while typing in the ask box (since 34a). Dogfooded on the real beads DB: goal `hc-48p` lifts `content_modes.rb`/`mode_resolver.rb`/`providers/git.rb`. **Finding:** 10/17 beads link NO files, so proximity alone has nothing to pull on for most of the backlog; the lexical anchor source (option B, via `hc-xj4`) is the natural next step. 7 specs. |
 | `acd0616` | **36** — **a dispatched task's work is walkable (`hc-jm6`)**. The git provider recognizes an `LLMTask` and asks *git* (never the agent) what it did: `ON_BRANCH` → its `hcol/<key>` Branch (diffstat in the summary; the SAME node the repo walk reaches via `HAS_BRANCH`) and `COMMITTED` → each commit the branch added, as real `Commit` nodes, so diff/blame/history follow with no new facets. The range has an honest bottom: the branch's **fork point** from its creation reflog entry (`branch: Created from …`, trusted only when it says so), falling back to merge-base — NOT merge-base first, which collapses to the tip once the branch is merged and would erase the task's work from its own node. `gitdiff` now applies to an `hcol/` Branch as the WHOLE range (`fork..tip`), and `Branch` leads with it; ordinary branches don't get it (no honest fork point). The serve's refresh probe now watches `hcol/*` reflogs, since a worktree commit never touches the main `logs/HEAD`. 9 specs over a real repo + worktree; verified end-to-end through a bridge log. |
 | `56ae75e` | **35** — **the debugging phase opens on the evidence: a failing-assertion facet**. A `failure` facet foregrounds *why* a red `TestRun` failed (marker line, the detail window under it, expected/actual, first file:line), keyed on output SHAPE rather than a per-framework matrix. `PHASE_PREFERENCE[:debugging]` is now `failure output gitdiff diff details`; applicability does the branching, so a green run falls through to `output`. |
 | `a6972ce` | **34c** — **dispatch from the UI, part 2: a click RUNS the work, opt-in and on the record**. `hcol serve . --dispatch` executes queued Requests (serve polls on the request path — no supervisor), `↻ retry` on a failed task, review-only merge-back (branch + diffstat surfaced, the human merges). Loopback-only serve pinned by spec. |
@@ -478,7 +478,7 @@ same column without recompute.
 
 ## 8. NEXT UP — open threads
 
-Layers 1–36 are committed and merged to `main`; tree clean, 420 ex green. The backlog lives in **beads** (`bd ready`;
+Layers 1–37 are committed and merged to `main`; tree clean, 427 ex green. The backlog lives in **beads** (`bd ready`;
 `hcol walk .` → the beads index). What follows is the prose that doesn't fit an issue. **Pick one**
 (decide the load-bearing ones *with* Charris first, per [[feedback-discuss-tradeoffs]] — present the
 trade-off and a worked use case before recommending).
@@ -552,10 +552,11 @@ trade-off and a worked use case before recommending).
 
 - **Sharpen the `debugging` phase — DONE (35).** A `failure` facet foregrounds the failing assertion and
   `PHASE_PREFERENCE[:debugging]` leads with it. Leftover filed as `hc-0s3` (a SourceFile's latest diff).
-- **Goal biases *ranking* (the deep one — the hugel-v1 "soil").** Phase reorders *modes* today; the
-  next escalation is a goal/relevance term so that *within* a column, goal-relevant entries rank
-  higher (`hc-9mi`). This reaches into the tuner/score (the `session:` seam currently only reaches the
-  resolver). Load-bearing — work the use case through first.
+- **Goal biases *ranking* — DONE (37, `hc-9mi`).** Option A (node + proximity), decided with Charris. Open
+  follow-ons: a **lexical anchor source** (option B, rides on `hc-xj4`: bead/prompt text → matching nodes as
+  extra anchors — needed because most beads link no files); **ancestor reach** (a dir on the path to a
+  goal-touched file only gets its pull once its CONTAINS edges are materialized, so the repo root doesn't yet
+  steer you toward `lib/`); auto-goal from a claimed bead (deliberately not done — a goal is said, not inferred).
 - **Goal/phase reaching the multi-session index (`hc-8y2`).** The index walk passes `session: nil`; deriving
   "which session am I within" from the trail would let phase biasing apply there too.
 
