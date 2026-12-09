@@ -15,6 +15,14 @@ ships to other repos** — this repo runs them directly (the skill is a symlink;
 settings.json points at the template path) so dogfood fixes are what other repos
 get. Keep them repo-agnostic: anything hcolumns-specific belongs here instead.
 
+## Specs and milestones (spec-kit)
+
+Milestone work goes through spec-kit (`/speckit-specify` → `-clarify` → `-plan` → `-tasks` →
+`-implement`, specs in `specs/<NNN-name>/`). **Inside an active milestone, its `tasks.md` is the
+tracker** — that is the one exception to "beads for ALL tracking" below. Beads holds the backlog
+and anything discovered outside an active spec. The governing rules are in
+`.specify/memory/constitution.md`; direction and architecture in `docs/DESIGN.md`.
+
 ## Quick Reference
 
 ```bash

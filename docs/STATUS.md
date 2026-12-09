@@ -15,8 +15,11 @@ This is the "where we are / how to resume" doc. For the *why* see [`DESIGN.md`](
 > `LLMTask` → `ON_BRANCH` its `hcol/<key>` branch → `COMMITTED` commits → diff/blame (36), and a **goal biases ranking**
 > (37): `hcol goal <path|bead-id>` / `g` lifts everything within 2 hops of what you're working on. `hc-4s4` is closed.
 >
-> **▶ RESUME HERE:** `bd ready` — the §8 prose was filed as beads on 2026-12-08. Agreed order:
-> ~~`hc-jm6`~~ (36) → ~~`hc-9mi`~~ (37) → **`hc-xj4`** lexical index (also the goal's second anchor source) → **`hc-5pn`** undo / `:retract`.
+> **▶ RESUME HERE (2026-12-09):** direction restated — see `docs/DESIGN.md` v2 and the constitution
+> (`.specify/memory/constitution.md`). **Milestone 1 = the kernel/pack split** (every domain a pack; labels;
+> Ruby DSL → plain data; on-expand hooks; fixed section vocabulary; `--packs`). Next step: `/speckit-specify`
+> for Milestone 1. **Milestone 2 = "the mound remembers"** (`hc-xj4` lexical index, `hc-5pn` undo / `:retract`)
+> follows, built on packs.
 >
 > **Where we are (the arc so far):** property graph → columns → cascade/TUI → lazy providers
 > (fs/naming/git/ruby) → lenses → two-mode confidence → **event log** under the read-model →

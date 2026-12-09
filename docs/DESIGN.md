@@ -1,144 +1,164 @@
-# hcolumns — Design Note
+# hcolumns — Direction & Design
 
-**Status:** Charter / shaping. Decisions captured here are working agreements, revisable.
-**Date:** 2026-06-10
+**Status:** Restated charter, v2. Working agreements that can be revised.
+**Date:** 2026-12-09 (replaces the 2026-06-10 shaping charter; that version is in git history)
 
-This is the Ruby playground's own charter — distinct from the VRIDE design in `~/src/vride/docs/`,
-and from the prior `hugel` projects. Those inform it; this doc governs what we build here.
-
----
-
-## 1. What this is
-
-`hcolumns` (Harris Columns, "h-columns") is a Ruby playground for one idea:
-
-> **A structured, directed way to explore a property graph** — the same data a Neo4j-style graph
-> browser holds (nodes, typed/directed/weighted relationships, properties), but rendered as a
-> ranked, relation-grouped, walkable cascade of columns instead of a freeform canvas.
-
-It generalizes the Miller (folder) column: "children of a folder" is the special case where the
-only relation is `CONTAINS`. A column is **top-k related nodes from the current selection, grouped
-by relation type, ranked by a tuner, with evidence on each entry.**
-
-**Guiding-star application (VR deferred):** powering a UI for **building together with an LLM
-coding agent** — columns explore existing code, proposed changes, new code, git/commit trees, app
-logs, etc.; the agent's edits/chats/questions feed the graph; the columns reflect the session.
-This is *one application* of the general explorer, not the definition of it.
-
-**Lineage:** this revisits the columns UI the `hugel` line kept deferring (hugel-v1/_v2 chose
-"dashboard + drill-down, not columns"). hugel built the *mound* (a composted, sometimes
-event-sourced knowledge substrate); hcolumns asks whether semantic columns are the better surface
-to grow on it. See the project memory for the full lineage.
+This doc says **what hcolumns is for, how it is structured, and where it is going**. The rules
+for *how* it is built live in the constitution (`.specify/memory/constitution.md`). Per-milestone
+detail lives in `specs/`. Current state and the resume point live in `docs/STATUS.md`.
 
 ---
 
-## 2. The core idea: a structured Neo4j browser
+## 1. What this is: three framings, nested
 
-| Neo4j browser (freeform canvas) | Harris columns (structured + directed) |
-|---|---|
-| expand node → neighbors scatter | expand node → neighbors grouped by relation type, ranked, as a column |
-| arrange the cloud by hand | layout implied by the cascade |
-| accreted hairball, no inherent path | left→right cascade *is* the path walked — direction is free |
-| every node equal until read | ranking surfaces high-signal neighbors first |
+1. **The mechanism: a Miller-columns kernel for exploring a property graph.** It works on the
+   same data a Neo4j browser holds (nodes, typed and weighted relationships, properties), but
+   renders it as ranked, relation-grouped columns you walk through. A column is *the top-k related
+   nodes from the current selection, grouped by relation, ranked by a tuner, with evidence on
+   every entry.* A canvas is good for territory. Columns are good for **routes**. The kernel knows
+   nothing about files, git or agents: **every domain is a pack.**
+2. **The application: a workbench for building with coding agents.** This is one edition: the
+   filesystem, git, Ruby, beads, transcript and agent packs composed over a repo. You walk across
+   all of them, watch the agent's work grow in place, and dispatch new work from the same surface.
+3. **The long game: the surface of the mound.** Agent sessions are stateless, and what they learn
+   evaporates. The hügel answer is to compost session output into a durable, evidenced, decaying
+   substrate that primes the next session. hcolumns is where you *see* and *steer* that substrate.
 
-"Structure" = grouping by relation type + ranking. "Direction" = the Miller-column cascade, which
-remembers where you've been and frames where you can go. The canvas is good for *territory*; the
-columns are good for *routes*. Both read the same graph (cf. VRIDE §7.2).
+The mechanism is general. The agent workbench is the edition we build toward. The mound is why it
+matters. A plain filesystem viewer or a git-history explorer should be just as easy to build: a
+couple of packs, no kernel changes.
 
----
+## 2. Who it is for
 
-## 3. The substrate: a property graph
+- **Primary: one developer working with coding agents on a local repo.** Single-user,
+  local-first, loopback-only.
+- **Secondary: the agents themselves.** They read the same graph through `hcol json` /
+  `hcol search` and the `hcol` skill.
+- **Tertiary: whoever writes a pack.** Adding a domain should take a pack file, not a fork.
 
-Nodes + typed, directed, weighted relationships + properties. Deliberately Neo4j-/Pile-shaped, so
-a real `hugel` Pile can later slot in as a provider (decision **a+c** below).
+## 3. The problem it answers
 
-- **Node (Object):** `id`, `type`, `labels`, `properties`, identity `{scheme, key}` (id = hash of
-  the pair; cross-source sameness is a `SAME_AS` edge, never a merge — preserves provenance).
-- **Edge (relationship):** `subject → object`, `type`, `weight`/`confidence`, and **provenance**
-  (which observations/sources produced it). Confidence is derived, never hand-set as truth.
-- **Vocabulary** leans on the hugel model where it fits: relations like `CONTAINS`, `RELATES_TO`,
-  `SUPERSEDES`, `EVOLVED_FROM`, `PRODUCED_IN`; agent-era types like `PROPOSES_CHANGE_TO`,
-  `TOUCHES`, `ASKS_ABOUT`. Entry-style node types (decision/pattern/pitfall/…) arrive as needed.
+Agent-assisted development produces **routes**: task → files → diff → test → failure → fix →
+commit → the issue that asked for it. Transcripts flatten those routes into a scroll.
+Dashboards flatten them into tiles. And once a session ends, the route is gone. So the questions
+that matter most become expensive to answer:
 
-### Decision a+c (substrate ownership)
+- *Why is this line the way it is, and who or what made it so?*
+- *What is the agent doing right now, and is it working?*
+- *What did we already try, decide or rule out here?*
+- *What should happen next, and can I hand it off safely?*
 
-hcolumns **carries its own minimal in-process substrate**, **shaped compatible** with the hugel
-Entry/edge model — so a real Pile slots in later as one provider — but is **not coupled** to
-Neo4j/Rails now. It must run standalone. (Rejected: (b) requiring a live Pile.)
+## 4. Goals
 
----
+| # | Goal | Working when… |
+|---|---|---|
+| G0 | **A modular kernel.** Domains are packs; editions are lists of packs. | A filesystem-only edition is `--packs fs`, with no kernel edit, and porting the existing domains into packs changes no user-visible behaviour. |
+| G1 | **Routes, not territory.** Any "why/how did this come to be" question about the repo can be answered by walking columns from where you are. | From any file line you can reach its commit, task, session turn and issue in a few hops. |
+| G2 | **The mound remembers.** Activity, opinions and decisions accrete across sessions, stay findable, and can be reversed. | You can find anything by words, see an earlier state, and undo a contribution without rewriting history. |
+| G3 | **The session is legible live.** The surface follows what the agent is doing (phase, goal, failures) without you driving it. | During a real session the auto-modes and ranking put the relevant thing first more often than not. |
+| G4 | **Hand-off is safe by construction.** Ask, dispatch, retry and review all happen from the surface, and none of it can surprise you. | Every dispatched change shows up as a reviewable branch with an audit trail. |
+| G5 | **Context is visible.** What the agent is paying for is a walkable stratum with fixes you can act on. | The advice tab's top suggestion is one you would actually dispatch. |
 
-## 4. Providers: many sources, one graph
+## 5. Non-goals (for now)
 
-A source becomes part of the graph by **appending nodes + edges with evidence** — it never draws
-the column directly. This is what makes the column source-agnostic ("fed by many sources" =
-nutrition for the mound). The column layer only ever sees nodes + ranked edges.
+- Multi-user, remote or hosted serving. Binding beyond loopback is ruled out by the constitution.
+- Being a general graph-database replacement. The substrate is minimal and in-process.
+- Code packs for languages other than Ruby. The pack model makes them possible, but not yet.
+- A polished TUI widget stack. The TUI is a probe, and the web client is the main surface.
+- Auto-merge, auto-retry, or any token spend without an explicit human act.
+- Packs shipping their own renderer code (JS or ANSI). See D4.
+- VR or a 3D client. This is still the VRIDE north star, and still deferred.
 
-MVP-candidate providers: filesystem/code, git (history, co-change), a log-file reader, an
-in-memory graph fixture (golden-test substrate), a replayed agent-session fixture. Later: a hugel
-Pile, OTel traces, a live agent.
-
----
-
-## 5. The column + the tuner
+## 6. Architecture: kernel, packs, editions
 
 ```
-selected node → [ column: top-k edges, grouped by relation type, ranked ] → select → next column
-                  each entry: target node, relation, confidence/maturity,
-                  a one-line rank reason, evidence/provenance, available actions
+EDITION  a root + a list of packs                         (fs-viewer · git-explorer · agent-workbench)
+   │       chosen with --packs (later: discovered as gems)
+PACK     contributes any of:
+   │       node labels · relations · sources · views · presenters · lenses · actions · commands
+   │       · context policies (e.g. agent phase → preferred views)
+KERNEL   Miller columns and nothing domain-specific:
+           event log + fold · Graph · identity · ranking engine (tuner, lens, bias) · column/panel
+           builder · cascade navigation · panel contract (JSON) · renderers with a fixed widget
+           vocabulary (web main, TUI probe) · pack registry + hooks · CLI shell
 ```
 
-The **tuner** is the ranking function (re-weight, don't toggle): confidence, evidence match,
-recency, proximity (hops), novelty, minus fragility. Knobs re-weight terms so the same graph
-yields different surfaces with no recompute. Ranking is a total order (score desc, tie-break by id)
-so output is deterministic and golden-testable.
+### Decisions (settled with Charris, 2026-12-09)
 
----
+- **D1: Nodes carry labels, not a single type.** Several packs can each add a label to the same
+  node: `fs` says `File`, `ruby` adds `RubySource`, `naming` adds `Test`. Views, presenters and
+  lenses are selected over labels, with a declared precedence, so packs combine without knowing
+  about each other. (This replaces today's single `type` symbol.)
+- **D2: The specification language is a Ruby DSL that compiles to plain data.**
+  `HColumns.pack :name do … end` declares labels, relations (direction, inverse, family, glyph),
+  views, presenters, lenses and actions as data that can be serialized. Sources and other
+  behaviour are Ruby blocks. Because the schema is data, it can be exported as JSON for other
+  languages or tools. A pattern-rule language waits until rules outnumber what blocks handle well.
+- **D3: Edge hooks are on-expand only.** A source declares which labels it expands, and it runs
+  when such a node is pulled, once per node. That's today's provider protocol, made declarative.
+  Its output is ordinary observations attributed to the pack and source, so it stays ranked,
+  provenanced and retractable. Reactive "on-observe" hooks are deliberately deferred. They bring
+  ordering and termination questions that no use case has paid for yet.
+- **D4: Packs emit semantic panels, and renderers own the drawing.** A panel is made of section
+  kinds from a fixed vocabulary: list, text/code, diff, table, key-value and actions. Each
+  renderer draws every kind. Actions (dispatch fix, retry, …) are declared by packs and drawn
+  generically. New visual needs grow the kernel's vocabulary rather than letting packs ship
+  widgets.
+- **D5: Editions are chosen with `--packs`.** The built-in packs come first, plus an optional
+  local edition file. Discovering third-party packs (as gems or similar) comes later through the
+  same registry.
 
-## 6. Storage stance: decouple display from truth
+### What moves out of the kernel
 
-The columns read a **property-graph read-model**. *How that graph is stored is an implementation
-detail under the display*, and the lineage already built both options:
+The per-type tables that block G0 today get moved into packs: `ModeResolver::POLICY` (each label
+declares its views), `PHASE_PREFERENCE` (agent pack context policy), the content-mode type lists,
+the renderer glyph tables (relation declarations), the web client's hard-coded
+Suggestion/LLMTask buttons (declared actions), and provider composition in `cli.rb` (editions).
 
-- **mutable graph w/ provenance+confidence on edges** (hugel_v2 style) — simplest, Pile-shaped.
-- **event log → folded projection** (hugel3 style) — enables agent undo, live/frozen snapshots,
-  time-travel, multi-actor merge.
+## 7. Direction: horizons
 
-**MVP:** start with the mutable-graph-with-provenance behind the read-model interface. Keep the
-seam so the event log slots underneath **when a feature needs it** — the agent guiding-star will
-(undo, snapshots), and hugel3 already proves the pattern. Don't pay for the log until something
-wants it; design so adding it is a slot-in, not a rewrite. ("Grow small and slow.")
+**Milestone 1: the kernel/pack split (G0).** Introduce the registry and the DSL, labels, relation
+and presenter declarations, and the section vocabulary. Port `filesystem` into a pack and ship
+`--packs fs` as the proof. Then port git, naming, ruby, beads, transcript and agent, and move
+the central tables out. All existing behaviour is preserved, and the spec suite stays green at
+every step.
 
----
+**Milestone 2: the mound remembers (G2).** Built on packs:
 
-## 7. Hügel posture (how we treat the substrate)
+1. **Find by words.** A lexical index across packs (`hc-xj4`), which is also the goal's lexical
+   anchor source.
+2. **Retract / undo.** The `:retract` event kind (`hc-5pn`).
+3. **Point-in-time views.** Fold `seq ≤ K` (see open question 3).
+4. **Carry forward (stretch).** Prior sessions' work on a node becomes ranking signal.
 
-- **Non-destructive:** prefer soft-deprecate / `EVOLVED_FROM` over delete; stale structure
-  decomposes (loses confidence) rather than being ripped out.
-- **Decay is first-class:** confidence/recency fade over time; surfaced early even if the math is
-  crude. A stale edge carrying false confidence is worse than no edge.
-- **The substrate is the product**, not a derived cache.
-- **Emergence over schema:** permissive ingest; structure (grouping, ranking, hubs) at query time.
-- **Grow small and slow:** each layer runs and is tested before the next is added.
+**Next: a workbench you'd use every day (G3/G4 hardening).** `hcol init` → `serve --dispatch` holds
+up for a whole real session in another repo. This includes shareable cascade URLs, the detail dock
+in the web client, keeping a pinned tab on re-descend, and docs that match reality.
 
----
+**Then: earn the thesis, and open the mound.** Run the columns-vs-canvas check (§8.1). Add a hugel
+Pile pack. Add pack discovery (D5). Consider a neighbourhood or canvas view as the territory
+counterpart.
 
-## 8. MVP scope (first runnable layer)
+## 8. Open questions
 
-In: the property-graph substrate (mutable + provenance); a couple of contrasting providers
-(in-memory graph fixture + one real source); the tuner (at least confidence + recency); the column
-builder; a session-rooted text renderer that walks the cascade; golden tests over fixtures.
+1. **The thesis is still unearned.** Do structure and direction beat a freeform canvas (or plain
+   search) by enough to justify the constraint? This needs a small set of real route-tasks, timed.
+2. **Label precedence.** When two packs both offer a view or presenter for a node, who wins?
+   Options: declared priority, edition order, or the most specific label. Settle this in the
+   Milestone 1 plan.
+3. **Snapshots vs re-derivation.** Re-derivable strata aren't persisted, so a past snapshot means
+   "the activity log at K plus the code graph as it is now," unless the git pack can fold against
+   the commit that was HEAD at K.
+4. **What is a "contribution" to undo?** One observation, one agent turn, or one dispatched task?
+5. **The `agent` evidence kind's numbers** (0.7, about 7-day half-life) and the action-vs-claim
+   split (`hc-1it`) are still judgement calls.
 
-Out (for now): event log/undo/snapshots, live agent wiring, code-rooted view, a real Pile, OTel,
-graph-canvas view, persistence beyond a simple on-disk file, VR.
+## 9. What changed since the June charter
 
----
-
-## 9. Open questions
-
-1. The columns thesis to earn: do "structure + direction" beat the freeform canvas *enough* to
-   justify the constraint? Validate against a real route on the corpus.
-2. First real provider to pair with the in-memory fixture — code/filesystem, a log file, or a
-   replayed agent session?
-3. Renderer: plain CLI print first, or straight to an interactive terminal cascade?
-4. Persistence: when does the mound move from in-memory to on-disk, and in what format?
+- The event log moved from "slot it in when needed" to **the source of truth** (layer 9 onward).
+- The live agent, persistence, a web front-end (with SSE), dispatch, the context stratum, flags
+  and goals were all "out of scope" in June. All of them are built.
+- **The kernel/pack split (2026-12-09).** Every domain becomes a pack. Nodes carry labels. A Ruby
+  DSL compiles to plain data. Renderers own drawing.
+- The web client is now the main surface. Beads replaced the planned Plan/PlanItem layer.
+- spec-kit now carries milestone work. Beads holds the backlog between milestones.
