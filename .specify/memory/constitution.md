@@ -1,15 +1,3 @@
-<!--
-Sync Impact Report
-- Version change: (template) → 1.0.0 — first ratification
-- Principles added: I. The Log Is Truth · II. Truth vs Opinion · III. Deterministic and Golden-Testable
-  · IV. Kernel + Packs: Every Domain Is a Pack · V. The Contract Lives in the Data
-  · VI. Safe Dispatch by Construction · VII. Grow Small and Slow
-- Sections added: Constraints · Development Workflow · Governance
-- Removed sections: none (template placeholders only)
-- Templates: plan-template's "Constitution Check" reads this file at runtime; no template edits needed
-- Follow-up TODOs: none (AGENTS.md updated to match the Development Workflow tracking split)
--->
-
 # hcolumns Constitution
 
 These are the invariants that 37 layers of building have earned. Every spec, plan and task is
